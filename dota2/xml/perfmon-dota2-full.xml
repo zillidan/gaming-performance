@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DataCollectorSet>
+  <Owner>NT AUTHORITY\SYSTEM</Owner>
+  <Version>1.2</Version>
+  <Name>Dota2GameTelemetry_Full</Name>
+  <Description>Full system telemetry for Dota 2 sessions — processor, GPU engine, VRAM, memory paging, disk I/O, and process counters.</Description>
+
+  <DataCollector>
+    <Type>SAMPLE</Type>
+    <Segment>
+      <MaxDuration>0</MaxDuration>
+      <MaxSegments>0</MaxSegments>
+    </Segment>
+    <SamplingFrequency>10000</SamplingFrequency>
+
+    <DDList>
+
+      <!-- ============================================================ -->
+      <!-- CPU / Processor                                                -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\Processor(_Total)\% Processor Time</Counter>
+        <ObjectName>Processor</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\Processor(_Total)\_Total C3%</Counter>
+        <ObjectName>Processor</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\Processor(_Total)\_Total D0%</Counter>
+        <ObjectName>Processor</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\Processor(_Total)\Context Switches/sec</Counter>
+        <ObjectName>Processor</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Dota 2 process-specific CPU -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\% Processor Time</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Dota 2 threads and handles -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\Thread Count</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\Process(dota2)\Handle Count</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- GPU Engine (auto-expands per GPU/engine with *)               -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\GPU Engine(*)\Utilization Percentage</Counter>
+        <ObjectName>GPU Engine</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- GPU Adapter Memory (VRAM) — auto-expands per adapter         -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\GPU Adapter Memory(*)\Dedicated Usage</Counter>
+        <ObjectName>GPU Adapter Memory</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\GPU Adapter Memory(*)\Shared Available</Counter>
+        <ObjectName>GPU Adapter Memory</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\GPU Adapter Memory(*)\Shared Usage</Counter>
+        <ObjectName>GPU Adapter Memory</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- Memory (RAM)                                                  -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\Memory\% Committed Bytes In Use</Counter>
+        <ObjectName>Memory</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Pages/sec — the single most important RAM thrashing metric. -->
+      <!-- Consistently > 20 = your RAM is exhausted, Windows is pagefile-swapping -->
+      <SamplingItem>
+        <Counter>\Memory\Pages/sec</Counter>
+        <ObjectName>Memory</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Available MB — remaining headroom before pagefile kicks in -->
+      <SamplingItem>
+        <Counter>\Memory\Available MBytes</Counter>
+        <ObjectName>Memory</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Dota 2 physical RAM footprint -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\Working Set</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- Physical Disk I/O — auto-expands per drive with (*)           -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\PhysicalDisk(*)\% Disk Time</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Avg. disk queue — if this exceeds ~2 on an SSD, the drive is saturated -->
+      <SamplingItem>
+        <Counter>\PhysicalDisk(*)\Avg. Disk Queue Length</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Read/write throughput in bytes/sec -->
+      <SamplingItem>
+        <Counter>\PhysicalDisk(*)\Read Bytes/sec</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\PhysicalDisk(*)\Write Bytes/sec</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- System-level latency                                             -->
+      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\System\DPC Latency</Counter>
+        <ObjectName>System</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Interrupts/sec — high values indicate hardware noise (bad USB device, NIC, etc.) -->
+      <SamplingItem>
+        <Counter>\System\Interrupts/sec</Counter>
+        <ObjectName>System</ObjectName>
+        <Instance>_Total</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+    </DDList>
+
+  </DataCollector>
+
+  <!-- Default output folder — will be overridden by script for each session -->
+  <TargetFolder>%TMP%\dota2_telemetry</TargetFolder>
+
+  <!-- Output file format -->
+  <Format>CSV</Format>
+  <SaveAsUTF8>true</SaveAsUTF8>
+
+  <!-- Schedule: start manually via logman, not automatically -->
+  <Schedule>
+    <StartDays></StartDays>
+    <StartTime></StartTime>
+  </Schedule>
+
+  <ShowInTaskManager>true</ShowInTaskManager>
+
+</DataCollectorSet>

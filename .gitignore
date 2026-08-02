@@ -1,0 +1,23 @@
+# Build artifacts
+*.exe
+*.dll
+*.pdb
+*.obj
+*.cache
+*.tmp
+
+# .NET build folders (if you add a csproj later)
+bin/
+obj/
+
+# Runtime and telemetry output
+dota2/logs/
+dota2/app-logs/
+dota2/error_log.txt
+
+# Local editor/runtime settings
+.claude/settings.local.json
+
+# OS noise
+.DS_Store
+Thumbs.db
