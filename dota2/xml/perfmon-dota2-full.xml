@@ -11,7 +11,7 @@
       <MaxDuration>0</MaxDuration>
       <MaxSegments>0</MaxSegments>
     </Segment>
-    <SamplingFrequency>10000</SamplingFrequency>
+    <SamplingFrequency>1000</SamplingFrequency>
 
     <DDList>
 

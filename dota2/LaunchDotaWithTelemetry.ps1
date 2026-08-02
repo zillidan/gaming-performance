@@ -89,6 +89,24 @@ $dotaPaths = @(
 [Xml]$perfmonXml = [System.Xml.XmlDocument]::new()
 $perfmonXml.Load("$XMLConfig")
 
+$counterNodes = $perfmonXml.SelectNodes('/DataCollectorSet/DataCollector/DDList/SamplingItem/Counter')
+$counters = @($counterNodes | ForEach-Object { $_.InnerText.Trim() } | Where-Object { $_ })
+if ($counters.Count -eq 0) {
+    throw "No performance counters were found in the XML config."
+}
+
+$samplingFrequencyNode = $perfmonXml.SelectSingleNode('/DataCollectorSet/DataCollector/SamplingFrequency')
+$samplingFrequencyMs = 10000
+if ($samplingFrequencyNode -and $samplingFrequencyNode.InnerText) {
+    $samplingFrequencyMs = [int]$samplingFrequencyNode.InnerText
+}
+
+$sampleInterval = [TimeSpan]::FromMilliseconds($samplingFrequencyMs)
+if ($sampleInterval.TotalSeconds -lt 1) {
+    $sampleInterval = [TimeSpan]::FromSeconds(1)
+}
+$sampleIntervalArg = '{0:00}:{1:00}:{2:00}' -f [int]$sampleInterval.TotalHours, $sampleInterval.Minutes, $sampleInterval.Seconds
+
 # Find and replace the TargetFolder element
 $targetFolderNode = $perfmonXml.SelectSingleNode('/DataCollectorSet/TargetFolder')
 if ($null -eq $targetFolderNode) {
@@ -98,17 +116,20 @@ if ($null -eq $targetFolderNode) {
 $targetFolderNode.InnerText = $logFolder
 
 $modifiedXmlPath = Join-Path $logFolder "session.xml"
+$counterListPath = Join-Path $logFolder "counters.txt"
+$outputBasePath = Join-Path $logFolder "telemetry"
 [System.IO.Directory]::CreateDirectory($logFolder) | Out-Null
 $perfmonXml.Save($modifiedXmlPath)
+Set-Content -Path $counterListPath -Value $counters -Encoding UTF8
 
-# Import PerfMon data collector set from the modified XML
-Write-Host "[INFO] Importing PerfMon config..." -ForegroundColor DarkGray
-Write-AppLog -Level "INFO" -Message "Importing PerfMon config from: $modifiedXmlPath (session: $SessionName)"
-$importOutput = & logman import -n $SessionName -xml "$modifiedXmlPath" 2>&1 | Out-String
+# Create PerfMon data collector set with an explicit output file base.
+Write-Host "[INFO] Creating PerfMon session..." -ForegroundColor DarkGray
+Write-AppLog -Level "INFO" -Message "Creating PerfMon session: $SessionName with output base $outputBasePath"
+$createOutput = & logman create counter $SessionName -cf "$counterListPath" -f csv -si $sampleIntervalArg -o "$outputBasePath" -ow 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "[FATAL] logman import failed (exit code: $LASTEXITCODE):" -ForegroundColor Red
-    Write-Host $importOutput -ForegroundColor Yellow
-    Write-AppLog -Level "ERROR" -Message "logman import failed (exit code: $LASTEXITCODE): $($importOutput.Trim())"
+    Write-Host "[FATAL] logman create counter failed (exit code: $LASTEXITCODE):" -ForegroundColor Red
+    Write-Host $createOutput -ForegroundColor Yellow
+    Write-AppLog -Level "ERROR" -Message "logman create counter failed (exit code: $LASTEXITCODE): $($createOutput.Trim())"
     [Console]::ReadLine() | Out-Null
     exit 1
 }
@@ -204,6 +225,14 @@ foreach ($f in $files) {
     $sizeMB = [math]::Round($f.Length / 1MB, 2)
     Write-Host "       $($f.Name) -- ${sizeMB} MB" -ForegroundColor DarkGray
 }
+
+$telemetryFiles = $files | Where-Object { $_.Name -notin @('session.xml', 'counters.txt') }
+if (-not $telemetryFiles) {
+    $warningMessage = "No telemetry data files were produced in $logFolder."
+    Write-Host "[WARN] $warningMessage" -ForegroundColor Yellow
+    Write-AppLog -Level "WARN" -Message $warningMessage
+}
+
 Write-Host "`nTelemetry saved to: $logFolder" -ForegroundColor Green
 Write-AppLog -Level "INFO" -Message "Session complete. Telemetry saved to: $logFolder"
 
