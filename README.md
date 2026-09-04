@@ -1,18 +1,19 @@
 # Gaming Performance Telemetry
 
-This repository contains a Windows-native Dota 2 telemetry launcher built around PerfMon and `logman`.
+This repository contains a Windows-native Dota 2 telemetry launcher built around NVIDIA FrameView / PresentMon plus PerfMon and `logman`.
 
 The goal is to capture per-session system telemetry while Dota 2 is running so post-game analysis can identify likely performance bottlenecks affecting high refresh gameplay, including a 240 FPS target.
 
 ## What This Does
 
 - Launches Dota 2
-- Starts a PerfMon counter collector before the game session
+- Starts PresentMon frame capture for FPS and frame-drop telemetry
+- Starts a PerfMon counter collector for hardware-context telemetry
 - Stops the collector when Dota 2 exits
 - Saves each session into its own timestamped log folder
 - Separates telemetry output from application/runtime logs
 
-PerfMon and `logman` do the actual native Windows data collection. The PowerShell launcher only orchestrates session setup, start, stop, and output organization.
+NVIDIA's PresentMon binary provides frame-level FPS and drop data. PerfMon and `logman` provide the hardware-context counters that you correlate against those frame drops. The PowerShell launcher orchestrates both collectors and stores them in the same session folder.
 
 ## Current Sampling Rate
 
@@ -58,7 +59,26 @@ dota2/
 - Windows
 - Administrator approval via UAC when launching telemetry
 - Dota 2 installed locally
-- PerfMon / `logman` available on the system
+- PerfMon / `logman` available on the system (included with Windows)
+- PresentMon binary — download from [GitHub](https://github.com/NVIDIA/PresentMon/releases) and install it, or set `$env:DOTA2_PRESENTMON_PATH` to its location
+
+## Obtaining PresentMon
+
+Place a PresentMon binary in one of these locations so the launcher finds it automatically:
+
+| Location | Example path |
+|---|---|
+| Next to the exe/ps1 | `dota2\PresentMon_x64.exe` |
+| Under tools/ | `dota2\tools\PresentMon_x64.exe` |
+| Standard install | `C:\Program Files\NVIDIA Corporation\FrameView\bin\PresentMon_x64.exe` |
+
+Or override via environment variable:
+
+```powershell
+$env:DOTA2_PRESENTMON_PATH = "C:\path\to\PresentMon_x64.exe"
+```
+
+The launcher will throw an error at startup if no binary is found.
 
 ## How To Run
 
@@ -83,6 +103,19 @@ Notes:
 - The launcher will create a timestamped session folder under `dota2/logs`.
 - The script uses native `logman create counter ... -o ...` so output pathing is explicit.
 
+### Steam "Non-Steam Game" Shortcut
+
+Add a Non-Steam Game in Steam with these settings:
+
+| Field | Value |
+|---|---|
+| **Name** | Gaming Performance Telemetry |
+| **Target** | `powershell.exe` |
+| **Launch Options** | `-ExecutionPolicy Bypass -NoProfile -File "D:\Projects\gaming-performance\dota2\LaunchDotaWithTelemetry.ps1"` |
+| **Start In (Working Directory)** | *leave blank* |
+
+> **Note:** Leave "Start In" blank. The launcher resolves all paths from its own on-disk location — a Working Directory field is unnecessary and can affect child processes like `logman` or PresentMon that inherit it.
+
 ## Output Locations
 
 ### Telemetry Data
@@ -104,6 +137,9 @@ Expected session contents after a successful run:
 - `telemetry*.csv`
   Actual PerfMon telemetry output.
 
+- `presentmon.csv`
+  FPS and frame telemetry from NVIDIA's PresentMon binary for correlation against the PerfMon hardware counters.
+
 ### Application Logs
 
 Launcher/runtime diagnostics are written under:
@@ -121,19 +157,36 @@ These logs are separate from telemetry data on purpose.
 
 ## What The Telemetry Captures
 
-Current counters include:
+The PerfMon collector captures 25 counters grouped into six categories:
 
-- Total CPU usage
-- Dota 2 process CPU usage
-- Thread count and handle count
-- GPU engine utilization
-- GPU dedicated/shared memory usage
-- RAM pressure and available memory
-- Pages/sec for paging pressure
-- Dota 2 working set
-- Disk time, queue length, read/write throughput
-- DPC latency
-- Interrupts/sec
+### CPU
+- Total CPU usage (% Processor Time, C3%, D0%, Context Switches/sec)
+- Dota 2 process-specific CPU usage
+- Background process CPU usage (wildcard — reveals Discord, Riot, Chrome stealing cycles while gaming)
+
+### GPU
+- Engine utilization percentage (per GPU/engine)
+- **Power draw (Watts)** — detects power-wall throttling / downclocking
+- **GPU temperature (°C)** — detects thermal throttling
+- **Core clock speed (MHz)** — detects underclocking under load
+- **Memory bus bandwidth** — detects VRAM transfer saturation
+- Dedicated and shared VRAM usage
+
+### Memory (RAM)
+- % Committed Bytes In Use
+- Pages/sec for paging pressure (> 20 = RAM exhausted)
+- Available MBytes
+- Dota 2 Working Set (physical RAM footprint)
+- **Dota 2 Private Bytes** — detects true memory allocations and leaks
+
+### Disk I/O
+- % Disk Time and queue length per drive
+- Read/write throughput (bytes/sec)
+- **Per-operation latency ms (Read + Write)** — detects drive saturation even at low throughput
+
+### System Latency
+- DPC Latency
+- Interrupts/sec (hardware noise indicator)
 
 ## Tests
 
@@ -153,6 +206,7 @@ Validates:
 - `TargetFolder` exists
 - Format is CSV
 - Sampling frequency is valid
+- Launcher includes the required PresentMon runtime path
 
 Run:
 
@@ -162,7 +216,7 @@ powershell.exe -ExecutionPolicy Bypass -NoProfile -File .\dota2\tests\Test-Telem
 
 ### Smoke Test
 
-Runs a short elevated native `logman` collection and fails unless a real telemetry output file is created.
+Runs a short elevated `logman` collection and a PresentMon invocation, and fails unless the expected output files are created.
 
 Run:
 
@@ -172,6 +226,7 @@ powershell.exe -ExecutionPolicy Bypass -NoProfile -File .\dota2\tests\SmokeTest-
 
 Important:
 - This test must be run from an elevated PowerShell session.
+- This test also requires NVIDIA FrameView / FrameView SDK or another PresentMon binary to be installed or placed next to the launcher.
 
 ### Combined Runner
 
@@ -232,12 +287,19 @@ For bottleneck analysis, provide:
 
 From that data, the likely bottlenecks that can be analyzed include:
 
-- CPU saturation
-- GPU utilization constraints
-- VRAM pressure
-- RAM exhaustion and paging
-- Disk stalls
-- interrupt / DPC latency spikes
+- FPS drops and frame pacing from `presentmon.csv`
+- CPU saturation (total + per-process + background)
+- GPU power-wall throttling (Watts hitting limit → downclocking)
+- GPU thermal throttling (temperature approaching max → downclocking)
+- GPU underclocking under load (core clock dropping during gameplay)
+- GPU VRAM transfer saturation (memory bus bandwidth pegged)
+- VRAM exhaustion (dedicated/VRAM usage near 100%)
+- RAM exhaustion and paging (> 20 Pages/sec)
+- Memory leaks (dota2 Private Bytes growing monotonically)
+- Disk stalls (per-drive latency spikes, high queue length)
+- Per-process disk I/O bottlenecks (dota2 read/write bytes spiking during FPS drops)
+- Background process CPU stealing
+- Interrupt / DPC latency spikes
 
 ## Git Notes
 

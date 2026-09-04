@@ -3,7 +3,7 @@
   <Owner>NT AUTHORITY\SYSTEM</Owner>
   <Version>1.2</Version>
   <Name>Dota2GameTelemetry_Full</Name>
-  <Description>Full system telemetry for Dota 2 sessions — processor, GPU engine, VRAM, memory paging, disk I/O, and process counters.</Description>
+  <Description>Full system telemetry for Dota 2 sessions — CPU, GPU VRAM/utilization, RAM, per-process memory/I/O, disk performance.</Description>
 
   <DataCollector>
     <Type>SAMPLE</Type>
@@ -11,6 +11,7 @@
       <MaxDuration>0</MaxDuration>
       <MaxSegments>0</MaxSegments>
     </Segment>
+    <!-- Sampling frequency in MILLISECONDS (not seconds) -->
     <SamplingFrequency>1000</SamplingFrequency>
 
     <DDList>
@@ -20,27 +21,6 @@
       <!-- ============================================================ -->
       <SamplingItem>
         <Counter>\Processor(_Total)\% Processor Time</Counter>
-        <ObjectName>Processor</ObjectName>
-        <Instance>_Total</Instance>
-        <Private>false</Private>
-      </SamplingItem>
-
-      <SamplingItem>
-        <Counter>\Processor(_Total)\_Total C3%</Counter>
-        <ObjectName>Processor</ObjectName>
-        <Instance>_Total</Instance>
-        <Private>false</Private>
-      </SamplingItem>
-
-      <SamplingItem>
-        <Counter>\Processor(_Total)\_Total D0%</Counter>
-        <ObjectName>Processor</ObjectName>
-        <Instance>_Total</Instance>
-        <Private>false</Private>
-      </SamplingItem>
-
-      <SamplingItem>
-        <Counter>\Processor(_Total)\Context Switches/sec</Counter>
         <ObjectName>Processor</ObjectName>
         <Instance>_Total</Instance>
         <Private>false</Private>
@@ -69,8 +49,49 @@
         <Private>false</Private>
       </SamplingItem>
 
+      <!-- Dota 2 private memory — distinguishes true allocations from working-set fluctuation; detects leaks -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\Private Bytes</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Dota 2 physical RAM footprint -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\Working Set</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Dota 2 disk I/O — detects asset-streaming stalls (high read/writes while FPS drops) -->
+      <SamplingItem>
+        <Counter>\Process(dota2)\IO Read Bytes/sec</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\Process(dota2)\IO Write Bytes/sec</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>dota2</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- Background processes — detects Discord, Riot, Chrome, etc. stealing CPU while gaming -->
+      <SamplingItem>
+        <Counter>\Process(*)\% Processor Time</Counter>
+        <ObjectName>Process</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
       <!-- ============================================================ -->
-      <!-- GPU Engine (auto-expands per GPU/engine with *)               -->
+      <!-- GPU Engine — utilization and clock speed                       -->
+      <!-- NOTE: Clock requires WDDM 3.0+ (Windows 11 21H2+, driver-dependent) -->
+      <!-- If clock is missing from output, update your NVIDIA/AMD drivers -->
       <!-- ============================================================ -->
       <SamplingItem>
         <Counter>\GPU Engine(*)\Utilization Percentage</Counter>
@@ -79,9 +100,15 @@
         <Private>false</Private>
       </SamplingItem>
 
-      <!-- ============================================================ -->
+      <SamplingItem>
+        <Counter>\GPU Engine(*)\Clock</Counter>
+        <ObjectName>GPU Engine</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
       <!-- GPU Adapter Memory (VRAM) — auto-expands per adapter         -->
-      <!-- ============================================================ -->
+      <!-- NOTE: Power counter requires NVIDIA FrameView SDK + RTX 20-series+ GPU. If absent, update your drivers. -->
       <SamplingItem>
         <Counter>\GPU Adapter Memory(*)\Dedicated Usage</Counter>
         <ObjectName>GPU Adapter Memory</ObjectName>
@@ -99,6 +126,22 @@
       <SamplingItem>
         <Counter>\GPU Adapter Memory(*)\Shared Usage</Counter>
         <ObjectName>GPU Adapter Memory</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <SamplingItem>
+        <Counter>\GPU Adapter Memory(*)\Total Committed</Counter>
+        <ObjectName>GPU Adapter Memory</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- NOTE: Temperature counter is driver-specific. If your GPU doesn't register a GPU Adapter Temperature -->
+      <!-- object, this counter will be silently dropped by logman. Use PresentMon for reliable temp data. -->
+      <SamplingItem>
+        <Counter>\GPU Adapter(*)\Temperature</Counter>
+        <ObjectName>GPU Adapter</ObjectName>
         <Instance>*</Instance>
         <Private>false</Private>
       </SamplingItem>
@@ -127,14 +170,6 @@
         <Counter>\Memory\Available MBytes</Counter>
         <ObjectName>Memory</ObjectName>
         <Instance>_Total</Instance>
-        <Private>false</Private>
-      </SamplingItem>
-
-      <!-- Dota 2 physical RAM footprint -->
-      <SamplingItem>
-        <Counter>\Process(dota2)\Working Set</Counter>
-        <ObjectName>Process</ObjectName>
-        <Instance>dota2</Instance>
         <Private>false</Private>
       </SamplingItem>
 
@@ -171,17 +206,27 @@
         <Private>false</Private>
       </SamplingItem>
 
-      <!-- ============================================================ -->
-      <!-- System-level latency                                             -->
-      <!-- ============================================================ -->
+      <!-- Disk latency per operation (ms) — detects drive saturation even at low throughput -->
       <SamplingItem>
-        <Counter>\System\DPC Latency</Counter>
-        <ObjectName>System</ObjectName>
-        <Instance>_Total</Instance>
+        <Counter>\PhysicalDisk(*)\Avg. Disk sec/Read</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
         <Private>false</Private>
       </SamplingItem>
 
-      <!-- Interrupts/sec — high values indicate hardware noise (bad USB device, NIC, etc.) -->
+      <SamplingItem>
+        <Counter>\PhysicalDisk(*)\Avg. Disk sec/Write</Counter>
+        <ObjectName>PhysicalDisk</ObjectName>
+        <Instance>*</Instance>
+        <Private>false</Private>
+      </SamplingItem>
+
+      <!-- ============================================================ -->
+      <!-- System-level latency                                             -->
+      <!-- NOTE: Interrupts/sec provides a baseline hardware interrupt -->
+      <!-- rate indicator. High sustained values point to problematic -->
+      <!-- USB devices, NICs, or other hardware generating excessive interrupts. -->
+      <!-- ============================================================ -->
       <SamplingItem>
         <Counter>\System\Interrupts/sec</Counter>
         <ObjectName>System</ObjectName>
